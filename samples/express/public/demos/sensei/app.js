@@ -635,9 +635,7 @@ const fsCaption = document.getElementById("fs-caption");
 const fsLine = document.getElementById("fs-line");
 const fsFix = document.getElementById("fs-fix");
 const fsCc = document.getElementById("fs-cc");
-const fsMute = document.getElementById("fs-mute");
 let captionsOn = true;
-let muted = false;
 let idleTimer, captionHideTimer;
 
 fsBtn.addEventListener("click", () => stage.requestFullscreen?.().catch((e) => console.error(`Sensei: ${e.message}`)));
@@ -650,15 +648,6 @@ fsCc.addEventListener("click", () => {
   fsCc.setAttribute("aria-pressed", String(captionsOn));
   if (!captionsOn) hideCaption();
 });
-function setMuted(on) {
-  muted = on;
-  presenter.muteAudio?.(muted);
-  // Labelled "Voice" so it reads as her speaker output, not your mic (🎤 Talk).
-  fsMute.textContent = muted ? "🔇 Muted" : "🔊 Voice";
-  fsMute.title = muted ? "Unmute her voice" : "Mute her voice (your mic is Talk)";
-  fsMute.setAttribute("aria-pressed", String(muted));
-}
-fsMute.addEventListener("click", () => setMuted(!muted));
 
 /** Show the bar, then hide it (and the cursor) after 3 s without movement. */
 function wake() {
@@ -680,8 +669,6 @@ document.addEventListener("fullscreenchange", () => {
     clearTimeout(idleTimer);
     stage.classList.remove("idle");
     hideCaption();
-    // Mute lives only in the full-screen bar (#30), so leaving unmutes her.
-    if (muted) setMuted(false);
   }
 });
 
