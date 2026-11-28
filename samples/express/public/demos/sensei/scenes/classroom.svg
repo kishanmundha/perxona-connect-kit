@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" preserveAspectRatio="xMidYMid slice">
+  <rect width="600" height="800" fill="#e9e1cf"/>
+  <rect y="560" width="600" height="240" fill="#b98a5a"/>
+  <g stroke="#a2774b" stroke-width="3"><path d="M0 610H600M0 670H600M0 740H600"/></g>
+  <rect y="548" width="600" height="14" fill="#8a643f"/>
+  <rect x="70" y="110" width="460" height="250" rx="6" fill="#6b4a2e"/>
+  <rect x="84" y="124" width="432" height="222" fill="#2f5d46"/>
+  <text x="300" y="215" font-family="sans-serif" font-size="54" fill="#f1f1e6" text-anchor="middle" opacity=".85">あいうえお</text>
+  <text x="300" y="290" font-family="sans-serif" font-size="34" fill="#f1f1e6" text-anchor="middle" opacity=".6">きる ≠ きる？</text>
+  <rect x="84" y="346" width="432" height="10" fill="#8a643f"/>
+  <circle cx="300" cy="60" r="26" fill="#fff" stroke="#6b4a2e" stroke-width="5"/>
+  <path d="M300 60V44M300 60l12 6" stroke="#333" stroke-width="3" stroke-linecap="round"/>
+</svg>

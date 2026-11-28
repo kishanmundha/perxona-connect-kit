@@ -34,7 +34,9 @@ const SR =
 // The account's default female avatar. (InterviewCoach's cc007_female_hr
 // returns 404 on this account's catalog.)
 const AVATAR_ID = "01M60G62MRYYK6S1P60FXPEPY3"; // cc076a02_female_polo
-const SCENE_ID = "01KQEJARWBCZ781TSPWB7KVZP8"; // sova_Interior_37_Inside_Training_B01_Chloe
+// Transparent scene: our own backgrounds (scenes/*.svg) show through behind
+// her, so a scene switch is a CSS crossfade, not a presenter reload (#23).
+const SCENE_ID = "01M1JHG7TXY8E6AHH12VQYDQB8"; // sova_default_transparent
 // Perxona voice: the fallback when /api/tts (ElevenLabs) is unavailable.
 const VOICE_ID = "0000000000QKV4DGV4Z155GNVZ"; // Female - warm and cheerful
 const GREETING =
@@ -55,6 +57,77 @@ Rules:
 Always reply with ONLY this compact JSON, no markdown:
 {"say":"...","emotion":"...","intensity":"...","mistake":{"wrong":"...","right":"...","tip":"..."} or null,"confusable":{"a":"...","b":"...","tip":"..."} or null}`;
 const RETRY_REPLY = "もう一度お願いします";
+
+// ── Scenes (#23) ──────────────────────────────────────────────────────────
+// The scene rules ride on each user message rather than CUSTOM_INSTRUCTIONS:
+// ensureChatbot() reuses the deployed chatbot by name, so edited
+// instructions would never reach it.
+const SCENES = {
+  classroom: { label: "🏫 教室", role: "the teacher in a classroom (normal lesson)" },
+  shop: { label: "🛒 スーパー", role: "the clerk at a supermarket / greengrocer (buying fruit, counting with 〜つ, prices)" },
+  clothes: { label: "👕 服屋", role: "the clerk at a clothes shop (試着, sizes, 着る vs 切る)" },
+  restaurant: { label: "🍜 レストラン", role: "the waiter at a restaurant (ordering, お会計)" },
+  station: { label: "🚉 駅", role: "the station staff at a train station (asking the way, tickets)" },
+  hotel: { label: "🏨 ホテル", role: "the front-desk clerk at a hotel (check-in, dates)" },
+  office: { label: "🏢 オフィス", role: "a colleague at an office (self-introduction, keigo)" },
+};
+const DEFAULT_SCENE = "classroom";
+const SCENE_KEY = "sensei.scene"; // "auto" or a scene key, per browser
+const AUTO_GAP = 2; // Auto never switches again within this many replies
+const sceneSelect = /** @type {HTMLSelectElement} */ (document.querySelector("#scene-select"));
+const sceneInfo = document.getElementById("scene-info");
+const sceneCaption = document.getElementById("scene-caption");
+const sceneLayers = /** @type {HTMLElement[]} */ ([...document.querySelectorAll(".scene-bg")]);
+let sceneLayer = 0;
+let scene = DEFAULT_SCENE;
+let autoScene = false;
+let repliesSinceSwitch = AUTO_GAP;
+let pendingScene = null; // Auto: applied when her line starts playing
+let captionTimer;
+
+function setScene(key, why) {
+  if (!SCENES[key]) return;
+  const changed = key !== scene || !sceneLayers.some((l) => l.classList.contains("on"));
+  scene = key;
+  if (changed) {
+    sceneLayer = 1 - sceneLayer;
+    const layer = sceneLayers[sceneLayer];
+    layer.style.backgroundImage = `url("scenes/${key}.svg")`;
+    layer.classList.add("on");
+    sceneLayers[1 - sceneLayer].classList.remove("on");
+    if (why === "auto") repliesSinceSwitch = 0;
+    if (why !== "start") {
+      sceneCaption.textContent = SCENES[key].label;
+      sceneCaption.classList.add("on");
+      clearTimeout(captionTimer);
+      captionTimer = setTimeout(() => sceneCaption.classList.remove("on"), 2500);
+    }
+  }
+  sceneInfo.textContent = `scene: ${key} (${why}) · mode: ${autoScene ? "auto" : "manual"}`;
+}
+
+function scenePrefix() {
+  const keys = Object.keys(SCENES).join(", ");
+  const rule = autoScene
+    ? `Your JSON MUST also contain the key "scene". Set it to one of ${keys} when my message is about doing something that belongs in another place (e.g. "I want to buy apples" → "shop", ordering food → "restaurant", buying a ticket → "station"), and then already reply in that new role. Otherwise (casual chat, same place) "scene":null.`
+    : `Stay in this place. "scene":null.`;
+  return `[Scene: ${scene}. You are ${SCENES[scene].role}; role-play it while still teaching. ${rule}]\n`;
+}
+
+for (const [value, label] of [["auto", "✨ Auto"], ...Object.entries(SCENES).map(([k, v]) => [k, v.label])]) {
+  sceneSelect.append(Object.assign(document.createElement("option"), { value, textContent: label }));
+}
+{
+  let saved = null;
+  try {
+    saved = localStorage.getItem(SCENE_KEY);
+  } catch {
+    /* storage blocked */
+  }
+  autoScene = saved === "auto";
+  sceneSelect.value = autoScene ? "auto" : SCENES[saved] ? saved : DEFAULT_SCENE;
+  setScene(autoScene ? DEFAULT_SCENE : sceneSelect.value, "start");
+}
 
 // The app checks the model's emotion against this list. disappointment is
 // only ever low; anything unknown becomes caring / neutral.
@@ -255,6 +328,7 @@ function parseReply(raw) {
           ...checkTone(j.emotion, j.intensity),
           mistake: j.mistake ?? null,
           confusable: j.confusable ?? null,
+          scene: SCENES[j.scene] ? j.scene : null, // missing or unknown = no change
         };
     } catch {
       /* fall through */
@@ -269,7 +343,7 @@ function parseReply(raw) {
       said = m[1];
     }
   }
-  return { say: said, ...DEFAULT_TONE, mistake: null, confusable: null };
+  return { say: said, ...DEFAULT_TONE, mistake: null, confusable: null, scene: null };
 }
 
 // The engine runs with this page's full rights: Perxona's CDN over https, or
@@ -326,6 +400,8 @@ presenter.addEventListener("PRESENTER_STATUS", (/** @type {CustomEvent<Presenter
   document.getElementById("stage-loading")?.remove();
   startBtn.hidden = false;
   devPanel.hidden = !DEV;
+  document.getElementById("scene-row").hidden = false;
+  presenter.updateCameraAngle?.(/** @type {any} */ ("halfbody")); // waist up over a flat photo
   chatForm.hidden = !DEV && Boolean(SR);
 });
 
@@ -344,6 +420,7 @@ startBtn.addEventListener("click", async () => {
     const top = topMistake();
     startBtn.hidden = true;
     talkRow.hidden = !SR;
+    started = true;
     if (top) {
       // Open by revisiting the top remembered mistake.
       await sendTurn(
@@ -374,7 +451,7 @@ async function sendTurn(text, { log = true, learn = true } = {}) {
     presenter.setThinking?.(true);
     // Only the outgoing copy of this message carries the memory prefix.
     const turns = history.slice(-MAX_HISTORY_TURNS);
-    turns[turns.length - 1] = { role: "user", text: memoryPrefix() + text };
+    turns[turns.length - 1] = { role: "user", text: scenePrefix() + memoryPrefix() + text };
     const data = await request(`/api/chatbots/${chatbotId}/chat`, {
       messages: toConnectMessages(turns),
     });
@@ -384,6 +461,9 @@ async function sendTurn(text, { log = true, learn = true } = {}) {
     if (myTurn !== turn) return; // Talk pressed while she was thinking
     const reply = parseReply(data.reply_text);
     if (learn) remember(reply);
+    repliesSinceSwitch++;
+    if (autoScene && reply.scene && reply.scene !== scene && repliesSinceSwitch > AUTO_GAP)
+      pendingScene = reply.scene;
     const { say: spoken, emotion, intensity } = reply;
     await say(spoken, { emotion, intensity }, { ...reply, raw: data.reply_text });
   } catch (err) {
@@ -395,6 +475,33 @@ async function sendTurn(text, { log = true, learn = true } = {}) {
     sendBtn.disabled = chatInput.disabled = false;
   }
 }
+
+// Auto: switch when her line starts playing, not while she is still thinking.
+presenter.addEventListener("PLAYING_SPEECH_TEXT", () => {
+  if (pendingScene) setScene(pendingScene, "auto");
+  pendingScene = null;
+});
+
+let started = false;
+sceneSelect.addEventListener("change", () => {
+  const value = sceneSelect.value;
+  try {
+    localStorage.setItem(SCENE_KEY, value);
+  } catch {
+    /* storage blocked: lasts this page only */
+  }
+  autoScene = value === "auto";
+  pendingScene = null;
+  if (autoScene) return setScene(scene, "manual");
+  const changed = value !== scene;
+  setScene(value, "manual");
+  // Let her greet you in the new role, unless she is mid-turn (no interrupt).
+  if (changed && started && !sendBtn.disabled)
+    sendTurn(`(I just walked into: ${value}. Greet me in that role in one short line.)`, {
+      log: false,
+      learn: false,
+    });
+});
 
 document.getElementById("reset-memory").addEventListener("click", () => {
   memory = emptyMemory();

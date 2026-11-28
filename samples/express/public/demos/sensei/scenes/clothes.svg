@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" preserveAspectRatio="xMidYMid slice">
+  <rect width="600" height="800" fill="#efe6ee"/>
+  <rect y="600" width="600" height="200" fill="#c9b8c7"/>
+  <text x="300" y="70" font-family="serif" font-size="46" fill="#7a4a73" text-anchor="middle">服屋 · BOUTIQUE</text>
+  <rect x="20" y="150" width="8" height="440" fill="#888"/><rect x="20" y="150" width="150" height="8" fill="#888"/>
+  <g><path d="M40 170h50l10 30-12 5v110H42V205l-12-5z" fill="#5b8bd6"/><path d="M100 170h50l10 30-12 5v110h-46V205l-12-5z" fill="#e07a5f"/></g>
+  <rect x="440" y="140" width="130" height="380" rx="60" fill="#d9e4ea" stroke="#b39b6e" stroke-width="10"/>
+  <rect x="452" y="580" width="110" height="20" fill="#7a4a73"/>
+  <text x="507" y="560" font-family="sans-serif" font-size="22" fill="#7a4a73" text-anchor="middle">試着室</text>
+  <g font-family="sans-serif" font-size="20" fill="#7a4a73"><text x="40" y="360">S · M · L</text></g>
+</svg>

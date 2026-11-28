@@ -14,7 +14,12 @@
     <main class="page sensei-page">
       <aside class="avatar-slot">
         <div id="stage" class="stage">
+          <!-- Two background layers crossfade on a scene switch; the presenter
+               runs on a transparent scene, so they show through behind her. -->
+          <div class="scene-bg" data-layer="0"></div>
+          <div class="scene-bg" data-layer="1"></div>
           <sv-presenter></sv-presenter>
+          <div id="scene-caption" class="scene-caption" aria-live="polite"></div>
           <div id="stage-loading" class="stage-loading" aria-hidden="true">
             <span></span><span></span><span></span>
           </div>
@@ -28,6 +33,11 @@
         <button id="start-btn" class="send-btn start-btn" type="button" hidden>
           Start
         </button>
+        <!-- Scene picker: Auto lets the scene follow the conversation. -->
+        <label id="scene-row" class="scene-row" hidden>
+          Scene
+          <select id="scene-select" class="lang-btn"></select>
+        </label>
         <!-- Shown after Start. Talk interrupts the sensei and listens. -->
         <div id="talk-row" class="talk-row" hidden>
           <button id="talk-btn" class="send-btn talk-btn" type="button">🎤 Talk</button>
@@ -54,6 +64,7 @@
         <h2>Dev</h2>
         <ul id="chat-log" class="chat-log"></ul>
         <pre id="raw-json" class="raw-json"></pre>
+        <p id="scene-info" class="scene-info"></p>
         <h2>Memory <button id="reset-memory" class="lang-btn" type="button">Reset memory</button></h2>
         <pre id="memory-json" class="raw-json"></pre>
       </section>

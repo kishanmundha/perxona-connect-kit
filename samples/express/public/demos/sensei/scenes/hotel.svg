@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" preserveAspectRatio="xMidYMid slice">
+  <rect width="600" height="800" fill="#ede3d2"/>
+  <g stroke="#dccfb8" stroke-width="4"><path d="M100 0v560M200 0v560M300 0v560M400 0v560M500 0v560"/></g>
+  <text x="300" y="80" font-family="serif" font-size="44" fill="#8a6a2f" text-anchor="middle" letter-spacing="6">HOTEL · ホテル</text>
+  <g fill="#8a6a2f"><rect x="30" y="160" width="140" height="180" rx="6"/></g>
+  <g fill="#e9c46a"><circle cx="65" cy="200" r="9"/><circle cx="100" cy="200" r="9"/><circle cx="135" cy="200" r="9"/><circle cx="65" cy="250" r="9"/><circle cx="100" cy="250" r="9"/><circle cx="135" cy="250" r="9"/><circle cx="65" cy="300" r="9"/><circle cx="100" cy="300" r="9"/></g>
+  <rect x="470" y="140" width="100" height="160" fill="#2a4d69"/><circle cx="520" cy="200" r="34" fill="#f4e3b2"/>
+  <rect y="560" width="600" height="240" fill="#6b4226"/>
+  <rect y="560" width="600" height="20" fill="#c9a227"/>
+  <path d="M500 545a26 26 0 0 1 52 0z" fill="#c9a227"/><rect x="494" y="545" width="64" height="8" fill="#a8861c"/>
+</svg>
