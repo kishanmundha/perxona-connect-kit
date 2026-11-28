@@ -653,7 +653,9 @@ fsCc.addEventListener("click", () => {
 function setMuted(on) {
   muted = on;
   presenter.muteAudio?.(muted);
-  fsMute.textContent = muted ? "🔇" : "🔊";
+  // Labelled "Voice" so it reads as her speaker output, not your mic (🎤 Talk).
+  fsMute.textContent = muted ? "🔇 Muted" : "🔊 Voice";
+  fsMute.title = muted ? "Unmute her voice" : "Mute her voice (your mic is Talk)";
   fsMute.setAttribute("aria-pressed", String(muted));
 }
 fsMute.addEventListener("click", () => setMuted(!muted));
