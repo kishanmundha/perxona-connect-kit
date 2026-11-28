@@ -33,8 +33,29 @@ const GREETING =
 const PRESENTER_UNAVAILABLE_REPLY =
   "The sensei isn't available right now. Please check back soon.";
 
+// Named with GET /api/config's appManagedChatbotPrefix so Embed never
+// auto-picks this JSON-only bot.
+const CHATBOT_NAME = "my-sensei";
+const CUSTOM_INSTRUCTIONS = `You are a patient Japanese teacher for a beginner, English-speaking learner.
+Rules:
+- At most 2 short sentences per reply.
+- Explain in English. Give target phrases in Japanese script only (no romaji).
+- If the learner makes a mistake, correct it gently and fill "mistake".
+- For a confusing point (e.g. similar words), give exactly one simple contrast and one example, and fill "confusable".
+- emotion is one of: joy, caring, curiosity, excitement, disappointment. intensity is one of: low, neutral, high.
+Always reply with ONLY this compact JSON, no markdown:
+{"say":"...","emotion":"...","intensity":"...","mistake":{"wrong":"...","right":"...","tip":"..."} or null,"confusable":{"a":"...","b":"...","tip":"..."} or null}`;
+const RETRY_REPLY = "もう一度お願いします";
+
+// The app checks the model's emotion against this list. disappointment is
+// only ever low; anything unknown becomes caring / neutral.
+const ALLOWED_EMOTIONS = new Set(["joy", "caring", "curiosity", "excitement", "disappointment"]);
+const INTENSITIES = new Set(["low", "neutral", "high"]);
+const DEFAULT_TONE = { emotion: "caring", intensity: "neutral" };
+
 /** @type {{role: "user"|"assistant", text: string}[]} */
 const history = [];
+let chatbotId = null;
 const MAX_HISTORY_TURNS = 20;
 const toConnectMessages = (turns) =>
   turns.map(({ role, text }) => ({ role, parts: [{ type: "text", text }] }));
@@ -76,13 +97,68 @@ function showRaw(obj) {
 }
 
 /** Speak a line and log it to the dev transcript. */
-async function say(text) {
+async function say(text, tone = DEFAULT_TONE, raw = undefined) {
   appendMessage("assistant", text);
-  const result = await presenter.present(text);
-  showRaw({ present: result, text });
+  appendMessage("emotion", `${tone.emotion} · ${tone.intensity}`);
+  const result = await presenter.present(text, tone);
+  showRaw({ reply: raw, tone, present: result });
   if (!result?.success)
     console.error(`Sensei: present() failed (${result?.code}): ${result?.message ?? ""}`);
   return result;
+}
+
+/** Find or create "[app] my-sensei". One per account; reused across sessions. */
+async function ensureChatbot() {
+  // GET /api/chatbots returns the first page (up to 50) — enough here.
+  if (!config?.appManagedChatbotPrefix)
+    throw new Error("GET /api/config has no appManagedChatbotPrefix");
+  const name = `${config.appManagedChatbotPrefix}${CHATBOT_NAME}`;
+  const { items } = await request("/api/chatbots");
+  const existing = items.find((c) => c.name === name && c.status !== "disabled");
+  if (existing) return existing.id;
+  const created = await request("/api/chatbots", {
+    name,
+    custom_instructions: CUSTOM_INSTRUCTIONS,
+  });
+  return created.id;
+}
+
+/** Map the model's emotion onto the allowed list. */
+function checkTone(emotion, intensity) {
+  if (!ALLOWED_EMOTIONS.has(emotion)) return DEFAULT_TONE;
+  if (emotion === "disappointment") return { emotion, intensity: "low" };
+  return { emotion, intensity: INTENSITIES.has(intensity) ? intensity : "neutral" };
+}
+
+/** Parse the JSON reply; on bad JSON regex out "say", else a fixed retry line. */
+function parseReply(raw) {
+  const text = String(raw ?? "").trim();
+  const start = text.indexOf("{"),
+    end = text.lastIndexOf("}");
+  if (start >= 0 && end > start) {
+    try {
+      const j = JSON.parse(text.slice(start, end + 1));
+      if (typeof j.say === "string" && j.say.trim())
+        return {
+          say: j.say.trim(),
+          ...checkTone(j.emotion, j.intensity),
+          mistake: j.mistake ?? null,
+          confusable: j.confusable ?? null,
+        };
+    } catch {
+      /* fall through */
+    }
+  }
+  const m = text.match(/"say"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+  let said = RETRY_REPLY;
+  if (m) {
+    try {
+      said = JSON.parse(`"${m[1]}"`);
+    } catch {
+      said = m[1];
+    }
+  }
+  return { say: said, ...DEFAULT_TONE, mistake: null, confusable: null };
 }
 
 // The engine runs with this page's full rights: Perxona's CDN over https, or
@@ -152,8 +228,9 @@ startBtn.addEventListener("click", async () => {
   try {
     // Must run inside the click: autoplay policy.
     await unlockAudio();
+    chatbotId ??= await ensureChatbot();
     history.push({ role: "assistant", text: GREETING });
-    await say(GREETING);
+    await say(GREETING, { emotion: "joy", intensity: "neutral" });
     startBtn.hidden = true;
   } catch (err) {
     console.error(`Sensei: ${err.message}`);
@@ -162,8 +239,7 @@ startBtn.addEventListener("click", async () => {
   }
 });
 
-// Dev Send: talks to the Connect chatbot if one is configured (the sensei
-// chatbot arrives in [03]); otherwise the sensei simply speaks the text.
+// Dev Send: one turn with the sensei chatbot.
 chatForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const text = chatInput.value.trim();
@@ -174,20 +250,18 @@ chatForm.addEventListener("submit", async (event) => {
   try {
     await unlockAudio();
     startBtn.hidden = true;
-    if (!config?.chatbotId) {
-      await say(text);
-      return;
-    }
+    chatbotId ??= await ensureChatbot();
     history.push({ role: "user", text });
     presenter.setThinking?.(true);
-    const data = await request(`/api/chatbots/${config.chatbotId}/chat`, {
+    const data = await request(`/api/chatbots/${chatbotId}/chat`, {
       messages: toConnectMessages(history.slice(-MAX_HISTORY_TURNS)),
     });
     presenter.setThinking?.(false);
-    showRaw(data);
     if (!data.reply_text) throw new Error(`chatbot returned status "${data.status}"`);
     history.push({ role: "assistant", text: data.reply_text });
-    await say(data.reply_text);
+    const reply = parseReply(data.reply_text);
+    const { say: spoken, emotion, intensity } = reply;
+    await say(spoken, { emotion, intensity }, { ...reply, raw: data.reply_text });
   } catch (err) {
     if (history.at(-1)?.role === "user") history.pop();
     presenter.setThinking?.(false);
