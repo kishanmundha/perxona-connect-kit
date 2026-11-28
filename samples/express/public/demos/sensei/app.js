@@ -650,12 +650,13 @@ fsCc.addEventListener("click", () => {
   fsCc.setAttribute("aria-pressed", String(captionsOn));
   if (!captionsOn) hideCaption();
 });
-fsMute.addEventListener("click", () => {
-  muted = !muted;
+function setMuted(on) {
+  muted = on;
   presenter.muteAudio?.(muted);
   fsMute.textContent = muted ? "🔇" : "🔊";
   fsMute.setAttribute("aria-pressed", String(muted));
-});
+}
+fsMute.addEventListener("click", () => setMuted(!muted));
 
 /** Show the bar, then hide it (and the cursor) after 3 s without movement. */
 function wake() {
@@ -677,6 +678,8 @@ document.addEventListener("fullscreenchange", () => {
     clearTimeout(idleTimer);
     stage.classList.remove("idle");
     hideCaption();
+    // Mute lives only in the full-screen bar (#30), so leaving unmutes her.
+    if (muted) setMuted(false);
   }
 });
 
