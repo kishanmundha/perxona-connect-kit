@@ -600,10 +600,12 @@ talkBtn.addEventListener("click", () => {
   presenter.interruptPresentation();
   presenter.setThinking?.(false);
   hideCaption();
+  showTalkHint("");
   rec = new SR();
   rec.lang = SPEECH_LANGS[speechLang].lang;
   rec.interimResults = false;
   let heard = "";
+  let failed = false;
   rec.onresult = (ev) => {
     heard = Array.from(ev.results)
       .map((r) => r[0].transcript)
@@ -613,11 +615,40 @@ talkBtn.addEventListener("click", () => {
     setTalkUi(false);
     rec = null;
     if (heard.trim()) sendTurn(heard.trim());
+    else if (!failed) showTalkHint(SPEECH_HINTS["no-speech"]);
   };
-  rec.onerror = (ev) => appendMessage("error", `speech: ${ev.error}`);
+  rec.onerror = (ev) => {
+    appendMessage("error", `speech: ${ev.error}`);
+    if (ev.error === "aborted") return;
+    failed = true;
+    showTalkHint(SPEECH_HINTS[ev.error] ?? SPEECH_HINTS.other);
+    // Mic blocked: let the demo carry on by typing.
+    if (ev.error === "not-allowed" || ev.error === "service-not-allowed") chatForm.hidden = false;
+  };
   setTalkUi(true);
   rec.start();
 });
+
+// Mic and speech errors, shown to everyone (not only in dev mode).
+const talkHint = document.getElementById("talk-hint");
+const SPEECH_HINTS = {
+  "not-allowed": "Allow the microphone to talk to sensei, or type below.",
+  "service-not-allowed": "Allow the microphone to talk to sensei, or type below.",
+  "no-speech": "I didn't hear anything. Press Talk and try again.",
+  other: "The microphone isn't working right now. Please try again.",
+};
+
+/** Show (or clear, with "") a short line under Talk and in the full-screen caption. */
+function showTalkHint(text) {
+  talkHint.textContent = text;
+  talkHint.hidden = !text;
+  if (!text || !stage.classList.contains("fs")) return;
+  clearTimeout(captionHideTimer);
+  fsLine.textContent = text;
+  fsFix.textContent = "";
+  fsCaption.hidden = false;
+  captionHideTimer = setTimeout(() => (fsCaption.hidden = true), 4000);
+}
 
 /** Talk on the page and Talk in the full-screen bar show the same state. */
 function setTalkUi(on) {
