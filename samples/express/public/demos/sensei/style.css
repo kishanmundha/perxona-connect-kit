@@ -417,6 +417,7 @@ sv-presenter {
 .stage.fs .fs-bar .lang-btn {
   border-radius: 999px;
   padding: 0 1rem;
+  white-space: nowrap;
 }
 .fs-bar .lang-btn.on {
   border-color: var(--accent);

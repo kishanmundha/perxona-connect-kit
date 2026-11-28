@@ -635,9 +635,7 @@ const fsCaption = document.getElementById("fs-caption");
 const fsLine = document.getElementById("fs-line");
 const fsFix = document.getElementById("fs-fix");
 const fsCc = document.getElementById("fs-cc");
-const fsMute = document.getElementById("fs-mute");
 let captionsOn = true;
-let muted = false;
 let idleTimer, captionHideTimer;
 
 fsBtn.addEventListener("click", () => stage.requestFullscreen?.().catch((e) => console.error(`Sensei: ${e.message}`)));
@@ -649,12 +647,6 @@ fsCc.addEventListener("click", () => {
   fsCc.classList.toggle("on", captionsOn);
   fsCc.setAttribute("aria-pressed", String(captionsOn));
   if (!captionsOn) hideCaption();
-});
-fsMute.addEventListener("click", () => {
-  muted = !muted;
-  presenter.muteAudio?.(muted);
-  fsMute.textContent = muted ? "🔇" : "🔊";
-  fsMute.setAttribute("aria-pressed", String(muted));
 });
 
 /** Show the bar, then hide it (and the cursor) after 3 s without movement. */
