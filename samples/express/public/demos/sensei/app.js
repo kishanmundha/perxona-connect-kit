@@ -24,6 +24,10 @@ const talkRow = document.getElementById("talk-row");
 const talkBtn = document.querySelector("#talk-btn");
 /** @type {HTMLButtonElement} */
 const langBtn = document.querySelector("#lang-btn");
+/** @type {HTMLButtonElement} */
+const fsTalk = document.querySelector("#fs-talk");
+/** @type {HTMLButtonElement} */
+const fsLang = document.querySelector("#fs-lang");
 
 const DEV = new URLSearchParams(location.search).get("dev") === "1";
 // Web Speech: Chrome has it. Without it, Talk stays hidden and the text box shows.
@@ -146,6 +150,8 @@ let config = null;
 // Bumped by every Talk press and every turn: a reply or fallback from an
 // older turn is dropped instead of being spoken over the new one.
 let turn = 0;
+// The correction behind her current line, for the full-screen caption.
+let lineFix = "";
 
 // ── Memory of mistakes and confusing pairs (localStorage, per browser) ─────
 const MEMORY_KEY = "sensei.memory";
@@ -419,7 +425,8 @@ startBtn.addEventListener("click", async () => {
     chatbotId ??= await ensureChatbot();
     const top = topMistake();
     startBtn.hidden = true;
-    talkRow.hidden = !SR;
+    talkRow.hidden = false;
+    for (const b of [talkBtn, langBtn, fsTalk, fsLang]) b.hidden = !SR;
     started = true;
     if (top) {
       // Open by revisiting the top remembered mistake.
@@ -441,6 +448,7 @@ startBtn.addEventListener("click", async () => {
 /** One student turn, from the text box or from Talk. */
 async function sendTurn(text, { log = true, learn = true } = {}) {
   const myTurn = ++turn;
+  lineFix = "";
   if (log) appendMessage("user", text);
   sendBtn.disabled = chatInput.disabled = true;
   try {
@@ -464,6 +472,9 @@ async function sendTurn(text, { log = true, learn = true } = {}) {
     repliesSinceSwitch++;
     if (autoScene && reply.scene && reply.scene !== scene && repliesSinceSwitch > AUTO_GAP)
       pendingScene = reply.scene;
+    lineFix = reply.mistake?.wrong && reply.mistake?.right
+      ? `${norm(reply.mistake.wrong)} → ${norm(reply.mistake.right)}`
+      : "";
     const { say: spoken, emotion, intensity } = reply;
     await say(spoken, { emotion, intensity }, { ...reply, raw: data.reply_text });
   } catch (err) {
@@ -528,7 +539,7 @@ let rec = null;
 
 langBtn.addEventListener("click", () => {
   speechLang = (speechLang + 1) % SPEECH_LANGS.length;
-  langBtn.textContent = SPEECH_LANGS[speechLang].label;
+  langBtn.textContent = fsLang.textContent = SPEECH_LANGS[speechLang].label;
 });
 
 talkBtn.addEventListener("click", () => {
@@ -540,6 +551,7 @@ talkBtn.addEventListener("click", () => {
   turn++;
   presenter.interruptPresentation();
   presenter.setThinking?.(false);
+  hideCaption();
   rec = new SR();
   rec.lang = SPEECH_LANGS[speechLang].lang;
   rec.interimResults = false;
@@ -550,15 +562,93 @@ talkBtn.addEventListener("click", () => {
       .join("");
   };
   rec.onend = () => {
-    talkBtn.classList.remove("on");
-    talkBtn.textContent = "🎤 Talk";
+    setTalkUi(false);
     rec = null;
     if (heard.trim()) sendTurn(heard.trim());
   };
   rec.onerror = (ev) => appendMessage("error", `speech: ${ev.error}`);
-  talkBtn.classList.add("on");
-  talkBtn.textContent = "● Listening… (tap to stop)";
+  setTalkUi(true);
   rec.start();
+});
+
+/** Talk on the page and Talk in the full-screen bar show the same state. */
+function setTalkUi(on) {
+  for (const b of [talkBtn, fsTalk]) {
+    b.classList.toggle("on", on);
+    b.textContent = on ? "● Listening… (tap to stop)" : "🎤 Talk";
+  }
+}
+
+// ── Full screen (#21): the stage goes full screen, never the presenter
+// itself, so she is not recreated and the conversation carries on. ─────────
+const stage = document.getElementById("stage");
+const fsBtn = document.getElementById("fs-btn");
+const fsCaption = document.getElementById("fs-caption");
+const fsLine = document.getElementById("fs-line");
+const fsFix = document.getElementById("fs-fix");
+const fsCc = document.getElementById("fs-cc");
+const fsMute = document.getElementById("fs-mute");
+let captionsOn = true;
+let muted = false;
+let idleTimer, captionHideTimer;
+
+fsBtn.addEventListener("click", () => stage.requestFullscreen?.().catch((e) => console.error(`Sensei: ${e.message}`)));
+document.getElementById("fs-leave").addEventListener("click", () => document.exitFullscreen?.());
+fsTalk.addEventListener("click", () => talkBtn.click());
+fsLang.addEventListener("click", () => langBtn.click());
+fsCc.addEventListener("click", () => {
+  captionsOn = !captionsOn;
+  fsCc.classList.toggle("on", captionsOn);
+  fsCc.setAttribute("aria-pressed", String(captionsOn));
+  if (!captionsOn) hideCaption();
+});
+fsMute.addEventListener("click", () => {
+  muted = !muted;
+  presenter.muteAudio?.(muted);
+  fsMute.textContent = muted ? "🔇" : "🔊";
+  fsMute.setAttribute("aria-pressed", String(muted));
+});
+
+/** Show the bar, then hide it (and the cursor) after 3 s without movement. */
+function wake() {
+  stage.classList.remove("idle");
+  clearTimeout(idleTimer);
+  if (stage.classList.contains("fs")) idleTimer = setTimeout(() => stage.classList.add("idle"), 3000);
+}
+stage.addEventListener("mousemove", wake);
+stage.addEventListener("pointerdown", wake);
+
+// Keeps the UI in sync however full screen ends (✕, Esc, F11).
+document.addEventListener("fullscreenchange", () => {
+  const on = document.fullscreenElement === stage;
+  stage.classList.toggle("fs", on);
+  // Same half-body framing in both; re-applied so the camera fits the new size.
+  presenter.updateCameraAngle?.(/** @type {any} */ ("halfbody"));
+  if (on) wake();
+  else {
+    clearTimeout(idleTimer);
+    stage.classList.remove("idle");
+    hideCaption();
+  }
+});
+
+function hideCaption() {
+  clearTimeout(captionHideTimer);
+  fsCaption.hidden = true;
+}
+
+// Captions: her current line, plus "wrong → right" when she corrected you.
+presenter.addEventListener("PLAYING_SPEECH_TEXT", (/** @type {CustomEvent<{text: string}>} */ e) => {
+  const text = e.detail?.text ?? "";
+  if (!captionsOn || !text) return;
+  clearTimeout(captionHideTimer);
+  fsLine.textContent = text;
+  fsFix.textContent = lineFix;
+  fsCaption.hidden = false;
+});
+presenter.addEventListener("ALL_PERFORMANCE_FINISHED", () => {
+  clearTimeout(captionHideTimer);
+  captionHideTimer = setTimeout(() => (fsCaption.hidden = true), 2500);
 });
 
 // Called last: a rejection in top-level await would abort module evaluation
