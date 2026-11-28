@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>my-sensei | Perxona Connect Kit</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="logo" href="/">◆ my-sensei</a>
+    </header>
+
+    <main class="page sensei-page">
+      <aside class="avatar-slot">
+        <div id="stage" class="stage">
+          <sv-presenter></sv-presenter>
+          <div id="stage-loading" class="stage-loading" aria-hidden="true">
+            <span></span><span></span><span></span>
+          </div>
+          <div id="stage-failure" class="stage-error" hidden>
+            <p id="stage-error"></p>
+            <a class="send-btn" href="">Try again</a>
+          </div>
+        </div>
+        <!-- Shown on PRESENTER_STATUS: Ready. The click is the user gesture
+             resumeAudioPlayback() needs before the sensei can speak. -->
+        <button id="start-btn" class="send-btn start-btn" type="button" hidden>
+          Start
+        </button>
+      </aside>
+
+      <!-- Dev panel: only with ?dev=1. -->
+      <section id="dev" class="dev chat" hidden>
+        <h2>Dev</h2>
+        <ul id="chat-log" class="chat-log"></ul>
+        <form id="chat-form" class="chat-form">
+          <input
+            id="chat-input"
+            class="chat-input"
+            type="text"
+            autocomplete="off"
+            placeholder="Type to the sensei…"
+            aria-label="Message"
+          />
+          <button id="send-btn" class="send-btn" type="submit">Send</button>
+        </form>
+        <pre id="raw-json" class="raw-json"></pre>
+      </section>
+    </main>
+
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
