@@ -1352,7 +1352,10 @@ app.post("/api/tts", async (req, res) => {
         },
         body: JSON.stringify({
           text,
-          model_id: process.env.ELEVENLABS_MODEL || "eleven_flash_v2_5",
+          // Multilingual v2 matches the ElevenLabs site preview; Flash sounds thinner.
+          model_id: process.env.ELEVENLABS_MODEL || "eleven_multilingual_v2",
+          // 0.7-1.2; a little under 1 so a learner can follow the Japanese.
+          voice_settings: { speed: Number(process.env.ELEVENLABS_SPEED) || 0.9 },
         }),
       },
     );
