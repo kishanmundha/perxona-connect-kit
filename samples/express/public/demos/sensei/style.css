@@ -292,6 +292,11 @@ sv-presenter {
   padding: 0.9rem;
   font-size: 1.1rem;
 }
+.talk-hint {
+  margin: 0.5rem 0 0;
+  color: #b45309;
+  font-size: 0.95rem;
+}
 .talk-btn.on {
   background: #f57c7c;
   animation: pulse 1s ease-in-out infinite;
