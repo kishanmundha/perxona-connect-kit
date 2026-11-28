@@ -216,7 +216,35 @@ function topMemory(n = 5) {
 function memoryPrefix() {
   const top = topMemory();
   if (!top.length) return "";
-  return `[Student memory: ${top.map((i) => `${i.line} ×${i.count}`).join("; ")}. Bring these up when relevant.]\n`;
+  return `[Student memory: ${top.map((i) => `${i.line} ×${i.count}`).join("; ")}. Bring these up when relevant. If my message now gets one of these remembered mistakes right, praise me and add "fixed":"<its wrong phrase>" to your JSON; otherwise "fixed":null.]\n`;
+}
+
+// ── Celebration (#12): a remembered mistake, now said right ────────────────
+const CELEBRATION_MOTION = "01M27F0DWP5KFS9GC9F3RXV331"; // celebration.achievement
+const CELEBRATION_TONE = { emotion: "excitement", intensity: "high" };
+const compact = (s) => norm(s).replace(/[\s、。,.!?！？「」"']/g, "");
+
+/**
+ * The remembered mistake this turn fixed, or undefined. The model's "fixed"
+ * comes first; the app also checks the student's own words against memory.
+ */
+function findFixed(reply, userText) {
+  if (reply.mistake) return undefined; // corrected again: not fixed
+  const said = compact(userText);
+  const named = compact(reply.fixed);
+  return memory.mistakes.find(
+    (m) =>
+      (named && (compact(m.wrong) === named || compact(m.right) === named)) ||
+      (compact(m.right).length > 1 && said.includes(compact(m.right)) && !said.includes(compact(m.wrong))),
+  );
+}
+
+/** One step closer to forgetting it: count down, drop it at zero. */
+function markFixed(m) {
+  m.count -= 1;
+  m.last = Date.now();
+  if (m.count <= 0) memory.mistakes.splice(memory.mistakes.indexOf(m), 1);
+  saveMemory();
 }
 
 function topMistake() {
@@ -335,6 +363,7 @@ function parseReply(raw) {
           mistake: j.mistake ?? null,
           confusable: j.confusable ?? null,
           scene: SCENES[j.scene] ? j.scene : null, // missing or unknown = no change
+          fixed: typeof j.fixed === "string" ? j.fixed : null,
         };
     } catch {
       /* fall through */
@@ -349,7 +378,7 @@ function parseReply(raw) {
       said = m[1];
     }
   }
-  return { say: said, ...DEFAULT_TONE, mistake: null, confusable: null, scene: null };
+  return { say: said, ...DEFAULT_TONE, mistake: null, confusable: null, scene: null, fixed: null };
 }
 
 // The engine runs with this page's full rights: Perxona's CDN over https, or
@@ -468,6 +497,7 @@ async function sendTurn(text, { log = true, learn = true } = {}) {
     history.push({ role: "assistant", text: data.reply_text });
     if (myTurn !== turn) return; // Talk pressed while she was thinking
     const reply = parseReply(data.reply_text);
+    const fixed = learn ? findFixed(reply, text) : undefined;
     if (learn) remember(reply);
     repliesSinceSwitch++;
     if (autoScene && reply.scene && reply.scene !== scene && repliesSinceSwitch > AUTO_GAP)
@@ -476,7 +506,18 @@ async function sendTurn(text, { log = true, learn = true } = {}) {
       ? `${norm(reply.mistake.wrong)} → ${norm(reply.mistake.right)}`
       : "";
     const { say: spoken, emotion, intensity } = reply;
-    await say(spoken, { emotion, intensity }, { ...reply, raw: data.reply_text });
+    if (fixed) {
+      markFixed(fixed);
+      lineFix = `✓ ${fixed.right}`;
+      appendMessage("emotion", `🎉 fixed: "${fixed.wrong}" → "${fixed.right}"`);
+    }
+    const tone = fixed ? CELEBRATION_TONE : { emotion, intensity };
+    const result = await say(spoken, tone, { ...reply, raw: data.reply_text });
+    if (fixed && result?.success && myTurn === turn) {
+      const motion = await presenter.playMotion?.(CELEBRATION_MOTION);
+      if (motion && !motion.success)
+        appendMessage("error", `celebration motion failed (${motion.code}): ${motion.message ?? ""}`);
+    }
   } catch (err) {
     if (history.at(-1)?.role === "user") history.pop();
     presenter.setThinking?.(false);
