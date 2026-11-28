@@ -28,13 +28,15 @@
         <button id="start-btn" class="send-btn start-btn" type="button" hidden>
           Start
         </button>
-      </aside>
-
-      <!-- Dev panel: only with ?dev=1. -->
-      <section id="dev" class="dev chat" hidden>
-        <h2>Dev</h2>
-        <ul id="chat-log" class="chat-log"></ul>
-        <form id="chat-form" class="chat-form">
+        <!-- Shown after Start. Talk interrupts the sensei and listens. -->
+        <div id="talk-row" class="talk-row" hidden>
+          <button id="talk-btn" class="send-btn talk-btn" type="button">🎤 Talk</button>
+          <button id="lang-btn" class="lang-btn" type="button" aria-label="Speech language">
+            日本語
+          </button>
+        </div>
+        <!-- Text box: with ?dev=1, or when the browser has no Web Speech. -->
+        <form id="chat-form" class="chat-form" hidden>
           <input
             id="chat-input"
             class="chat-input"
@@ -45,6 +47,12 @@
           />
           <button id="send-btn" class="send-btn" type="submit">Send</button>
         </form>
+      </aside>
+
+      <!-- Dev panel: only with ?dev=1. -->
+      <section id="dev" class="dev chat" hidden>
+        <h2>Dev</h2>
+        <ul id="chat-log" class="chat-log"></ul>
         <pre id="raw-json" class="raw-json"></pre>
       </section>
     </main>
