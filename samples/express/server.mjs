@@ -1318,6 +1318,59 @@ app.post("/api/chat", async (req, res) => {
   }
 });
 
+// POST /api/tts { text } → audio/mpeg from ElevenLabs, for presentWithAudio().
+// The ElevenLabs key stays here; the browser only ever sees the audio.
+// Errors: 501 until ELEVENLABS_API_KEY and ELEVENLABS_VOICE_ID are set ·
+// 400 empty or over TTS_MAX_CHARS · 502 ElevenLabs refused or unreachable.
+// Unauthenticated and billed like the chat routes; the length cap is its guard.
+const TTS_MAX_CHARS = 300;
+app.post("/api/tts", async (req, res) => {
+  const key = process.env.ELEVENLABS_API_KEY;
+  const voiceId = process.env.ELEVENLABS_VOICE_ID;
+  if (!key || !voiceId) {
+    res.status(501).json({
+      error: "ELEVENLABS_API_KEY / ELEVENLABS_VOICE_ID not configured.",
+    });
+    return;
+  }
+  const text = req.body?.text;
+  if (typeof text !== "string" || !text.trim() || text.length > TTS_MAX_CHARS) {
+    res
+      .status(400)
+      .json({ error: `text must be 1-${TTS_MAX_CHARS} characters.` });
+    return;
+  }
+  try {
+    const upstream = await fetch(
+      `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`,
+      {
+        method: "POST",
+        headers: {
+          "xi-api-key": key,
+          "Content-Type": "application/json",
+          Accept: "audio/mpeg",
+        },
+        body: JSON.stringify({
+          text,
+          model_id: process.env.ELEVENLABS_MODEL || "eleven_flash_v2_5",
+        }),
+      },
+    );
+    if (!upstream.ok) {
+      const detail = await upstream.text().catch(() => "");
+      console.error(
+        `POST /api/tts → ElevenLabs ${upstream.status}: ${formatLogText(detail.slice(0, 300))}`,
+      );
+      res.status(502).json({ error: `ElevenLabs returned ${upstream.status}` });
+      return;
+    }
+    res.type("audio/mpeg").send(Buffer.from(await upstream.arrayBuffer()));
+  } catch (err) {
+    console.error(`POST /api/tts → 502: ${formatLogText(err.message)}`);
+    res.status(502).json({ error: "ElevenLabs unreachable" });
+  }
+});
+
 // ── Start ──────────────────────────────────────────────────────────────────
 
 const CHECK_ICONS = { reachable: "✓", unreachable: "✗", mock: "–" };

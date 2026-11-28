@@ -26,7 +26,7 @@ const DEV = new URLSearchParams(location.search).get("dev") === "1";
 // returns 404 on this account's catalog.)
 const AVATAR_ID = "01M60G62MRYYK6S1P60FXPEPY3"; // cc076a02_female_polo
 const SCENE_ID = "01KQEJARWBCZ781TSPWB7KVZP8"; // sova_Interior_37_Inside_Training_B01_Chloe
-// Temporary Perxona voice; replaced by ElevenLabs in [04].
+// Perxona voice: the fallback when /api/tts (ElevenLabs) is unavailable.
 const VOICE_ID = "0000000000QKV4DGV4Z155GNVZ"; // Female - warm and cheerful
 const GREETING =
   "Hello! I'm your Japanese sensei. Say a sentence, and I'll help you get it right.";
@@ -96,12 +96,39 @@ function showRaw(obj) {
   rawJson.textContent = JSON.stringify(obj, null, 2);
 }
 
-/** Speak a line and log it to the dev transcript. */
+/** ElevenLabs audio from POST /api/tts; throws on any non-2xx (501 = no key). */
+async function fetchTts(text) {
+  const res = await fetch("/api/tts", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text }),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(`/api/tts ${res.status}: ${data.error ?? res.statusText}`);
+  }
+  return res.arrayBuffer();
+}
+
+/**
+ * Speak a line in the ElevenLabs multilingual voice (JA+EN in one voice);
+ * fall back to present() with the Perxona voice and note why in the dev panel.
+ */
 async function say(text, tone = DEFAULT_TONE, raw = undefined) {
   appendMessage("assistant", text);
   appendMessage("emotion", `${tone.emotion} · ${tone.intensity}`);
-  const result = await presenter.present(text, tone);
-  showRaw({ reply: raw, tone, present: result });
+  let result, fallback;
+  try {
+    const audio = await fetchTts(text);
+    result = await presenter.presentWithAudio(audio, text, tone);
+    if (!result?.success)
+      throw new Error(`presentWithAudio failed (${result?.code}): ${result?.message ?? ""}`);
+  } catch (err) {
+    fallback = err.message;
+    appendMessage("error", `TTS fallback to Perxona voice: ${fallback}`);
+    result = await presenter.present(text, tone);
+  }
+  showRaw({ reply: raw, tone, tts: fallback ? `fallback: ${fallback}` : "elevenlabs", present: result });
   if (!result?.success)
     console.error(`Sensei: present() failed (${result?.code}): ${result?.message ?? ""}`);
   return result;
