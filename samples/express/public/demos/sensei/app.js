@@ -37,7 +37,8 @@ const SR =
 
 // The account's default female avatar. (InterviewCoach's cc007_female_hr
 // returns 404 on this account's catalog.)
-const AVATAR_ID = "01M60G62MRYYK6S1P60FXPEPY3"; // cc076a02_female_polo
+// Our own VRoid sensei (issue #20). To switch back: "01M60G62MRYYK6S1P60FXPEPY3" (cc076a02_female_polo)
+const AVATAR_ID = "01M8G90FHD9J5734XPTVJAH9ES"; // Sensei
 // Transparent scene: our own backgrounds (scenes/*.svg) show through behind
 // her, so a scene switch is a CSS crossfade, not a presenter reload (#23).
 const SCENE_ID = "01M1JHG7TXY8E6AHH12VQYDQB8"; // sova_default_transparent
@@ -220,7 +221,21 @@ function memoryPrefix() {
 }
 
 // ── Celebration (#12): a remembered mistake, now said right ────────────────
-const CELEBRATION_MOTION = "01M27F0DWP5KFS9GC9F3RXV331"; // celebration.achievement
+// Motions are per skeleton, so look the celebration up in this avatar's own
+// list. A custom VRM avatar may have none; then the face alone celebrates.
+let celebrationMotion; // undefined = not looked up yet, null = none
+async function findCelebrationMotion() {
+  if (celebrationMotion !== undefined) return celebrationMotion;
+  try {
+    const res = await fetch(`/api/avatars/${encodeURIComponent(AVATAR_ID)}/motions`);
+    const items = res.ok ? (await res.json()).items ?? [] : [];
+    celebrationMotion =
+      items.find((m) => m.tags?.includes("intent:celebration.achievement"))?.motion_id ?? null;
+  } catch {
+    celebrationMotion = null;
+  }
+  return celebrationMotion;
+}
 const CELEBRATION_TONE = { emotion: "excitement", intensity: "high" };
 const compact = (s) => norm(s).replace(/[\s、。,.!?！？「」"']/g, "");
 
@@ -514,7 +529,8 @@ async function sendTurn(text, { log = true, learn = true } = {}) {
     const tone = fixed ? CELEBRATION_TONE : { emotion, intensity };
     const result = await say(spoken, tone, { ...reply, raw: data.reply_text });
     if (fixed && result?.success && myTurn === turn) {
-      const motion = await presenter.playMotion?.(CELEBRATION_MOTION);
+      const motionId = await findCelebrationMotion();
+      const motion = motionId && (await presenter.playMotion?.(motionId));
       if (motion && !motion.success)
         appendMessage("error", `celebration motion failed (${motion.code}): ${motion.message ?? ""}`);
     }
