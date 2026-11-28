@@ -27,6 +27,11 @@
   </a>
 </p>
 
+> **my-sensei** — a Japanese sensei with a face who remembers your mistakes. Talk to her, see how close you got on her
+> face, and cut her off any time. Built on this kit with an ElevenLabs multilingual voice.
+> **Live:** <https://perxona-connect-kit-ivory.vercel.app/demos/sensei/> ·
+> [README](samples/express/public/demos/sensei/README.md)
+
 <h2 align="center">Give your AI agent a face.</h2>
 
 <p align="center">
