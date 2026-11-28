@@ -74,6 +74,76 @@ let config = null;
 // older turn is dropped instead of being spoken over the new one.
 let turn = 0;
 
+// ── Memory of mistakes and confusing pairs (localStorage, per browser) ─────
+const MEMORY_KEY = "sensei.memory";
+const memoryJson = document.getElementById("memory-json");
+const emptyMemory = () => ({ mistakes: [], confusables: [] });
+
+function loadMemory() {
+  try {
+    const m = JSON.parse(localStorage.getItem(MEMORY_KEY) ?? "null");
+    if (Array.isArray(m?.mistakes) && Array.isArray(m?.confusables)) return m;
+  } catch {
+    /* private mode or bad JSON: start empty */
+  }
+  return emptyMemory();
+}
+
+let memory = loadMemory();
+
+function saveMemory() {
+  try {
+    localStorage.setItem(MEMORY_KEY, JSON.stringify(memory));
+  } catch {
+    /* storage blocked: memory lasts this page only */
+  }
+  memoryJson.textContent = JSON.stringify(memory, null, 2);
+}
+
+const norm = (s) => String(s ?? "").trim();
+
+/** Merge a reply's non-null mistake / confusable; repeats bump count. */
+function remember({ mistake, confusable }) {
+  const now = Date.now();
+  if (mistake && norm(mistake.wrong) && norm(mistake.right)) {
+    const wrong = norm(mistake.wrong),
+      right = norm(mistake.right);
+    const hit = memory.mistakes.find((m) => m.wrong === wrong && m.right === right);
+    if (hit) Object.assign(hit, { count: hit.count + 1, last: now, tip: norm(mistake.tip) || hit.tip });
+    else memory.mistakes.push({ wrong, right, tip: norm(mistake.tip), count: 1, last: now });
+  }
+  if (confusable && norm(confusable.a) && norm(confusable.b)) {
+    const [a, b] = [norm(confusable.a), norm(confusable.b)];
+    const hit = memory.confusables.find(
+      (c) => (c.a === a && c.b === b) || (c.a === b && c.b === a),
+    );
+    if (hit) Object.assign(hit, { count: hit.count + 1, last: now, tip: norm(confusable.tip) || hit.tip });
+    else memory.confusables.push({ a, b, tip: norm(confusable.tip), count: 1, last: now });
+  }
+  if (mistake || confusable) saveMemory();
+}
+
+/** Top items by count, then by how recent. */
+function topMemory(n = 5) {
+  const items = [
+    ...memory.mistakes.map((m) => ({ ...m, line: `mistake: "${m.wrong}" → "${m.right}" (${m.tip})` })),
+    ...memory.confusables.map((c) => ({ ...c, line: `confusable: ${c.a} vs ${c.b} (${c.tip})` })),
+  ];
+  return items
+    .sort((x, y) => y.count - x.count || (y.last ?? 0) - (x.last ?? 0))
+    .slice(0, n);
+}
+
+function memoryPrefix() {
+  const top = topMemory();
+  if (!top.length) return "";
+  return `[Student memory: ${top.map((i) => `${i.line} ×${i.count}`).join("; ")}. Bring these up when relevant.]\n`;
+}
+
+function topMistake() {
+  return [...memory.mistakes].sort((x, y) => y.count - x.count || y.last - x.last)[0];
+}
+
 /** Same wrapper as Embed: GET without body, POST JSON with it; throws on non-2xx. */
 async function request(path, body) {
   const res = await fetch(
@@ -271,10 +341,19 @@ startBtn.addEventListener("click", async () => {
     // Must run inside the click: autoplay policy.
     await unlockAudio();
     chatbotId ??= await ensureChatbot();
-    history.push({ role: "assistant", text: GREETING });
-    await say(GREETING, { emotion: "joy", intensity: "neutral" });
+    const top = topMistake();
     startBtn.hidden = true;
     talkRow.hidden = !SR;
+    if (top) {
+      // Open by revisiting the top remembered mistake.
+      await sendTurn(
+        `(New session. In one short line, welcome me back and ask me to try again: last time I said "${top.wrong}" instead of "${top.right}". Don't give the answer.)`,
+        { log: false, learn: false },
+      );
+    } else {
+      history.push({ role: "assistant", text: GREETING });
+      await say(GREETING, { emotion: "joy", intensity: "neutral" });
+    }
   } catch (err) {
     console.error(`Sensei: ${err.message}`);
   } finally {
@@ -283,9 +362,9 @@ startBtn.addEventListener("click", async () => {
 });
 
 /** One student turn, from the text box or from Talk. */
-async function sendTurn(text) {
+async function sendTurn(text, { log = true, learn = true } = {}) {
   const myTurn = ++turn;
-  appendMessage("user", text);
+  if (log) appendMessage("user", text);
   sendBtn.disabled = chatInput.disabled = true;
   try {
     await unlockAudio();
@@ -293,14 +372,18 @@ async function sendTurn(text) {
     chatbotId ??= await ensureChatbot();
     history.push({ role: "user", text });
     presenter.setThinking?.(true);
+    // Only the outgoing copy of this message carries the memory prefix.
+    const turns = history.slice(-MAX_HISTORY_TURNS);
+    turns[turns.length - 1] = { role: "user", text: memoryPrefix() + text };
     const data = await request(`/api/chatbots/${chatbotId}/chat`, {
-      messages: toConnectMessages(history.slice(-MAX_HISTORY_TURNS)),
+      messages: toConnectMessages(turns),
     });
     presenter.setThinking?.(false);
     if (!data.reply_text) throw new Error(`chatbot returned status "${data.status}"`);
     history.push({ role: "assistant", text: data.reply_text });
     if (myTurn !== turn) return; // Talk pressed while she was thinking
     const reply = parseReply(data.reply_text);
+    if (learn) remember(reply);
     const { say: spoken, emotion, intensity } = reply;
     await say(spoken, { emotion, intensity }, { ...reply, raw: data.reply_text });
   } catch (err) {
@@ -312,6 +395,12 @@ async function sendTurn(text) {
     sendBtn.disabled = chatInput.disabled = false;
   }
 }
+
+document.getElementById("reset-memory").addEventListener("click", () => {
+  memory = emptyMemory();
+  saveMemory();
+});
+saveMemory(); // render what was loaded into the dev panel
 
 // Dev Send (and the fallback when the browser has no Web Speech).
 chatForm.addEventListener("submit", (event) => {
