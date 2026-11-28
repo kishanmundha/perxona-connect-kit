@@ -77,13 +77,14 @@ const SCENES = {
 };
 const DEFAULT_SCENE = "classroom";
 const SCENE_KEY = "sensei.scene"; // "auto" or a scene key, per browser
-const AUTO_GAP = 2; // Auto never switches again within this many replies
+const AUTO_GAP = 2; // Auto never switches back to the scene just left within this many replies
 const sceneSelect = /** @type {HTMLSelectElement} */ (document.querySelector("#scene-select"));
 const sceneInfo = document.getElementById("scene-info");
 const sceneCaption = document.getElementById("scene-caption");
 const sceneLayers = /** @type {HTMLElement[]} */ ([...document.querySelectorAll(".scene-bg")]);
 let sceneLayer = 0;
 let scene = DEFAULT_SCENE;
+let previousScene = null; // the scene just left; Auto won't flicker back to it
 let autoScene = false;
 let repliesSinceSwitch = AUTO_GAP;
 let pendingScene = null; // Auto: applied when her line starts playing
@@ -92,6 +93,7 @@ let captionTimer;
 function setScene(key, why) {
   if (!SCENES[key]) return;
   const changed = key !== scene || !sceneLayers.some((l) => l.classList.contains("on"));
+  if (key !== scene) previousScene = scene;
   scene = key;
   if (changed) {
     sceneLayer = 1 - sceneLayer;
@@ -110,10 +112,15 @@ function setScene(key, why) {
   sceneInfo.textContent = `scene: ${key} (${why}) · mode: ${autoScene ? "auto" : "manual"}`;
 }
 
+/** Auto cooldown: only a move back to the scene just left is blocked (no A → B → A flicker). */
+function backBlocked(key) {
+  return key === previousScene && repliesSinceSwitch < AUTO_GAP;
+}
+
 function scenePrefix() {
-  const keys = Object.keys(SCENES).join(", ");
+  const keys = Object.keys(SCENES).filter((k) => !backBlocked(k)).join(", ");
   const rule = autoScene
-    ? `Your JSON MUST also contain the key "scene". Set it to one of ${keys} when my message is about doing something that belongs in another place (e.g. "I want to buy apples" → "shop", ordering food → "restaurant", buying a ticket → "station"), and then already reply in that new role. Otherwise (casual chat, same place) "scene":null.`
+    ? `Your JSON MUST also contain the key "scene". Set it to one of ${keys} (never ${scene}) when my message is about doing something that belongs in another place (e.g. "I want to buy apples" → "shop", ordering food → "restaurant", buying a ticket → "station"), and then already reply in that new role. Otherwise (casual chat, same place) "scene":null.`
     : `Stay in this place. "scene":null.`;
   return `[Scene: ${scene}. You are ${SCENES[scene].role}; role-play it while still teaching. ${rule}]\n`;
 }
@@ -499,9 +506,9 @@ async function sendTurn(text, { log = true, learn = true } = {}) {
     const reply = parseReply(data.reply_text);
     const fixed = learn ? findFixed(reply, text) : undefined;
     if (learn) remember(reply);
-    repliesSinceSwitch++;
-    if (autoScene && reply.scene && reply.scene !== scene && repliesSinceSwitch > AUTO_GAP)
+    if (autoScene && SCENES[reply.scene] && reply.scene !== scene && !backBlocked(reply.scene))
       pendingScene = reply.scene;
+    repliesSinceSwitch++;
     lineFix = reply.mistake?.wrong && reply.mistake?.right
       ? `${norm(reply.mistake.wrong)} → ${norm(reply.mistake.right)}`
       : "";
