@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" preserveAspectRatio="xMidYMid slice">
+  <rect width="600" height="800" fill="#5a3a26"/>
+  <rect y="560" width="600" height="240" fill="#3b261a"/>
+  <rect x="140" y="40" width="320" height="120" fill="#24324d"/>
+  <path d="M140 160h80V40M220 160h80M300 160h80M380 160h80" stroke="#5a3a26" stroke-width="6"/>
+  <text x="300" y="125" font-family="serif" font-size="56" fill="#fff" text-anchor="middle">食 堂</text>
+  <g fill="#e0453a"><ellipse cx="60" cy="240" rx="34" ry="46"/><ellipse cx="540" cy="240" rx="34" ry="46"/></g>
+  <g fill="#ffcf70" opacity=".5"><ellipse cx="60" cy="240" rx="20" ry="30"/><ellipse cx="540" cy="240" rx="20" ry="30"/></g>
+  <rect x="20" y="330" width="120" height="200" fill="#f4ecd8"/>
+  <g font-family="sans-serif" font-size="22" fill="#3b261a"><text x="32" y="370">ラーメン</text><text x="32" y="410">すし</text><text x="32" y="450">てんぷら</text><text x="32" y="500">お会計</text></g>
+  <rect x="440" y="600" width="150" height="20" fill="#a0703f"/><rect x="10" y="600" width="150" height="20" fill="#a0703f"/>
+</svg>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" preserveAspectRatio="xMidYMid slice">
+  <rect width="600" height="800" fill="#cfe3f2"/>
+  <rect y="300" width="600" height="250" fill="#e8eef2"/>
+  <rect y="300" width="600" height="70" fill="#2f9e5b"/>
+  <g fill="#9fc6e3"><rect x="30" y="390" width="110" height="80" rx="8"/><rect x="460" y="390" width="110" height="80" rx="8"/></g>
+  <rect y="550" width="600" height="250" fill="#a7a49c"/>
+  <rect y="560" width="600" height="18" fill="#f3d23a"/>
+  <rect x="150" y="60" width="300" height="110" rx="10" fill="#fff" stroke="#2f9e5b" stroke-width="8"/>
+  <text x="300" y="118" font-family="sans-serif" font-size="46" font-weight="700" fill="#222" text-anchor="middle">しぶや 駅</text>
+  <text x="300" y="155" font-family="sans-serif" font-size="22" fill="#555" text-anchor="middle">← はらじゅく　 えびす →</text>
+  <path d="M300 0v60" stroke="#666" stroke-width="6"/>
+</svg>

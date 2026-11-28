@@ -340,3 +340,48 @@ sv-presenter {
     grid-template-columns: 1fr;
   }
 }
+
+/* ── Scenes (#23): our own backgrounds behind a transparent presenter ──── */
+
+.scene-bg {
+  position: absolute;
+  inset: 0;
+  background: center / cover no-repeat;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+.scene-bg.on {
+  opacity: 1;
+}
+.stage sv-presenter {
+  position: relative;
+}
+.scene-caption {
+  position: absolute;
+  top: 0.75rem;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.3rem 0.8rem;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.6);
+  color: #fff;
+  font-weight: 700;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  pointer-events: none;
+}
+.scene-caption.on {
+  opacity: 1;
+}
+.scene-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.scene-info {
+  color: var(--muted);
+  font-size: 0.85rem;
+}

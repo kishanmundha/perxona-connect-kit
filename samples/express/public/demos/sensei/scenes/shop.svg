@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" preserveAspectRatio="xMidYMid slice">
+  <rect width="600" height="800" fill="#f6efe2"/>
+  <rect width="600" height="90" fill="#d9483b"/>
+  <g fill="#fff"><path d="M0 90h60l-30 30zM60 90h60l-30 30zM120 90h60l-30 30zM180 90h60l-30 30zM240 90h60l-30 30zM300 90h60l-30 30zM360 90h60l-30 30zM420 90h60l-30 30zM480 90h60l-30 30zM540 90h60l-30 30z"/></g>
+  <text x="300" y="62" font-family="sans-serif" font-size="44" font-weight="700" fill="#fff" text-anchor="middle">やおや · スーパー</text>
+  <g fill="#9b7046"><rect x="20" y="230" width="560" height="14"/><rect x="20" y="400" width="560" height="14"/><rect x="20" y="570" width="560" height="14"/></g>
+  <g fill="#e0302a"><circle cx="60" cy="205" r="24"/><circle cx="110" cy="205" r="24"/><circle cx="85" cy="170" r="24"/><circle cx="500" cy="545" r="24"/><circle cx="545" cy="545" r="24"/></g>
+  <g fill="#f2a516"><circle cx="490" cy="205" r="24"/><circle cx="540" cy="205" r="24"/><circle cx="515" cy="170" r="24"/></g>
+  <g fill="#f5d33a"><ellipse cx="70" cy="378" rx="40" ry="16"/><ellipse cx="70" cy="356" rx="36" ry="14"/></g>
+  <g fill="#5aa647"><circle cx="510" cy="375" r="26"/><circle cx="550" cy="380" r="22"/><circle cx="70" cy="548" r="26"/></g>
+  <g font-family="sans-serif" font-size="22" font-weight="700" fill="#222"><rect x="40" y="248" width="90" height="34" fill="#fff"/><text x="85" y="273" text-anchor="middle">¥100</text><rect x="470" y="248" width="90" height="34" fill="#fff"/><text x="515" y="273" text-anchor="middle">¥80</text></g>
+  <rect y="640" width="600" height="160" fill="#cfc6b4"/>
+</svg>
