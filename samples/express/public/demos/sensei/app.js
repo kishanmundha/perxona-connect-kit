@@ -19,8 +19,17 @@ const chatInput = document.querySelector("#chat-input");
 const sendBtn = document.querySelector("#send-btn");
 const chatLog = document.getElementById("chat-log");
 const rawJson = document.getElementById("raw-json");
+const talkRow = document.getElementById("talk-row");
+/** @type {HTMLButtonElement} */
+const talkBtn = document.querySelector("#talk-btn");
+/** @type {HTMLButtonElement} */
+const langBtn = document.querySelector("#lang-btn");
 
 const DEV = new URLSearchParams(location.search).get("dev") === "1";
+// Web Speech: Chrome has it. Without it, Talk stays hidden and the text box shows.
+const SR =
+  /** @type {any} */ (window).SpeechRecognition ||
+  /** @type {any} */ (window).webkitSpeechRecognition;
 
 // The account's default female avatar. (InterviewCoach's cc007_female_hr
 // returns 404 on this account's catalog.)
@@ -61,6 +70,9 @@ const toConnectMessages = (turns) =>
   turns.map(({ role, text }) => ({ role, parts: [{ type: "text", text }] }));
 let audioUnlocked = false;
 let config = null;
+// Bumped by every Talk press and every turn: a reply or fallback from an
+// older turn is dropped instead of being spoken over the new one.
+let turn = 0;
 
 /** Same wrapper as Embed: GET without body, POST JSON with it; throws on non-2xx. */
 async function request(path, body) {
@@ -115,6 +127,7 @@ async function fetchTts(text) {
  * fall back to present() with the Perxona voice and note why in the dev panel.
  */
 async function say(text, tone = DEFAULT_TONE, raw = undefined) {
+  const myTurn = turn;
   appendMessage("assistant", text);
   appendMessage("emotion", `${tone.emotion} · ${tone.intensity}`);
   let result, fallback;
@@ -124,6 +137,7 @@ async function say(text, tone = DEFAULT_TONE, raw = undefined) {
     if (!result?.success)
       throw new Error(`presentWithAudio failed (${result?.code}): ${result?.message ?? ""}`);
   } catch (err) {
+    if (myTurn !== turn) return { success: false, code: "INTERRUPTED" }; // Talk pressed: no fallback
     fallback = err.message;
     appendMessage("error", `TTS fallback to Perxona voice: ${fallback}`);
     result = await presenter.present(text, tone);
@@ -242,6 +256,7 @@ presenter.addEventListener("PRESENTER_STATUS", (/** @type {CustomEvent<Presenter
   document.getElementById("stage-loading")?.remove();
   startBtn.hidden = false;
   devPanel.hidden = !DEV;
+  chatForm.hidden = !DEV && Boolean(SR);
 });
 
 async function unlockAudio() {
@@ -259,6 +274,7 @@ startBtn.addEventListener("click", async () => {
     history.push({ role: "assistant", text: GREETING });
     await say(GREETING, { emotion: "joy", intensity: "neutral" });
     startBtn.hidden = true;
+    talkRow.hidden = !SR;
   } catch (err) {
     console.error(`Sensei: ${err.message}`);
   } finally {
@@ -266,12 +282,9 @@ startBtn.addEventListener("click", async () => {
   }
 });
 
-// Dev Send: one turn with the sensei chatbot.
-chatForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const text = chatInput.value.trim();
-  if (!text) return;
-  chatInput.value = "";
+/** One student turn, from the text box or from Talk. */
+async function sendTurn(text) {
+  const myTurn = ++turn;
   appendMessage("user", text);
   sendBtn.disabled = chatInput.disabled = true;
   try {
@@ -286,6 +299,7 @@ chatForm.addEventListener("submit", async (event) => {
     presenter.setThinking?.(false);
     if (!data.reply_text) throw new Error(`chatbot returned status "${data.status}"`);
     history.push({ role: "assistant", text: data.reply_text });
+    if (myTurn !== turn) return; // Talk pressed while she was thinking
     const reply = parseReply(data.reply_text);
     const { say: spoken, emotion, intensity } = reply;
     await say(spoken, { emotion, intensity }, { ...reply, raw: data.reply_text });
@@ -296,8 +310,59 @@ chatForm.addEventListener("submit", async (event) => {
     showRaw({ error: err.message, data: err.data });
   } finally {
     sendBtn.disabled = chatInput.disabled = false;
-    chatInput.focus();
   }
+}
+
+// Dev Send (and the fallback when the browser has no Web Speech).
+chatForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const text = chatInput.value.trim();
+  if (!text) return;
+  chatInput.value = "";
+  sendTurn(text).finally(() => chatInput.focus());
+});
+
+// ── Push-to-talk (Web Speech API, as in demos/interview/) ──────────────────
+const SPEECH_LANGS = [
+  { lang: "ja-JP", label: "日本語" },
+  { lang: "en-US", label: "EN" },
+];
+let speechLang = 0; // default ja-JP
+let rec = null;
+
+langBtn.addEventListener("click", () => {
+  speechLang = (speechLang + 1) % SPEECH_LANGS.length;
+  langBtn.textContent = SPEECH_LANGS[speechLang].label;
+});
+
+talkBtn.addEventListener("click", () => {
+  if (rec) {
+    rec.stop(); // second press: done talking
+    return;
+  }
+  // Cut her off at once, and drop any reply still on its way.
+  turn++;
+  presenter.interruptPresentation();
+  presenter.setThinking?.(false);
+  rec = new SR();
+  rec.lang = SPEECH_LANGS[speechLang].lang;
+  rec.interimResults = false;
+  let heard = "";
+  rec.onresult = (ev) => {
+    heard = Array.from(ev.results)
+      .map((r) => r[0].transcript)
+      .join("");
+  };
+  rec.onend = () => {
+    talkBtn.classList.remove("on");
+    talkBtn.textContent = "🎤 Talk";
+    rec = null;
+    if (heard.trim()) sendTurn(heard.trim());
+  };
+  rec.onerror = (ev) => appendMessage("error", `speech: ${ev.error}`);
+  talkBtn.classList.add("on");
+  talkBtn.textContent = "● Listening… (tap to stop)";
+  rec.start();
 });
 
 // Called last: a rejection in top-level await would abort module evaluation
