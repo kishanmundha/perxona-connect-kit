@@ -231,18 +231,29 @@ const CELEBRATION_MOTION = "01M27F0DWP5KFS9GC9F3RXV331"; // celebration.achievem
 const CELEBRATION_TONE = { emotion: "excitement", intensity: "high" };
 const compact = (s) => norm(s).replace(/[\s、。,.!?！？「」"']/g, "");
 
+// The mistake she just asked the student to retry (welcome-back or her last
+// correction). Only this one may be matched by text (#32).
+let retryTarget = null;
+const sameMistake = (m, t) => t && m.wrong === t.wrong && m.right === t.right;
+
 /**
  * The remembered mistake this turn fixed, or undefined. The model's "fixed"
- * comes first; the app also checks the student's own words against memory.
+ * comes first; the student's own words count only for the retry target, so a
+ * short phrase in an unrelated sentence doesn't celebrate.
  */
 function findFixed(reply, userText) {
   if (reply.mistake) return undefined; // corrected again: not fixed
   const said = compact(userText);
   const named = compact(reply.fixed);
-  return memory.mistakes.find(
-    (m) =>
-      (named && (compact(m.wrong) === named || compact(m.right) === named)) ||
-      (compact(m.right).length > 1 && said.includes(compact(m.right)) && !said.includes(compact(m.wrong))),
+  return (
+    (named && memory.mistakes.find((m) => compact(m.wrong) === named || compact(m.right) === named)) ||
+    memory.mistakes.find(
+      (m) =>
+        sameMistake(m, retryTarget) &&
+        compact(m.right).length > 1 &&
+        said.includes(compact(m.right)) &&
+        !said.includes(compact(m.wrong)),
+    )
   );
 }
 
@@ -465,6 +476,7 @@ startBtn.addEventListener("click", async () => {
     for (const b of [talkBtn, langBtn, fsTalk, fsLang]) b.hidden = !SR;
     started = true;
     if (top) {
+      retryTarget = { wrong: top.wrong, right: top.right };
       // Open by revisiting the top remembered mistake.
       await sendTurn(
         `(New session. In one short line, welcome me back and ask me to try again: last time I said "${top.wrong}" instead of "${top.right}". Don't give the answer.)`,
@@ -506,6 +518,8 @@ async function sendTurn(text, { log = true, learn = true } = {}) {
     const reply = parseReply(data.reply_text);
     const fixed = learn ? findFixed(reply, text) : undefined;
     if (learn) remember(reply);
+    if (learn && reply.mistake?.wrong && reply.mistake?.right)
+      retryTarget = { wrong: norm(reply.mistake.wrong), right: norm(reply.mistake.right) };
     if (autoScene && SCENES[reply.scene] && reply.scene !== scene && !backBlocked(reply.scene))
       pendingScene = reply.scene;
     repliesSinceSwitch++;
@@ -514,6 +528,7 @@ async function sendTurn(text, { log = true, learn = true } = {}) {
       : "";
     const { say: spoken, emotion, intensity } = reply;
     if (fixed) {
+      if (sameMistake(fixed, retryTarget)) retryTarget = null;
       markFixed(fixed);
       lineFix = `✓ ${fixed.right}`;
       appendMessage("emotion", `🎉 fixed: "${fixed.wrong}" → "${fixed.right}"`);
